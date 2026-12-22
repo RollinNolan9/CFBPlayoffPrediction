@@ -5,6 +5,12 @@ cursor:
 
 # Thomas Castellanos and Will Hammond, 2026 CFP First Round
 
+> **Correction, Dec. 22, 2026:** the win probabilities below are too high. They use a
+> cross-validation error (σ ≈ 7) that was computed with copies of the same game in both
+> training and test folds. A comparable forest misses by about 16.8 points on unseen
+> seasons, which makes a 5-point favorite about 62%, not 76%. Projected margins, lines and
+> graded results are unaffected. See `recalibrate_margin_sigma()` in `cfb_model_rebuild.R`.
+
 Official `cfbfastR` EPA from `sportsdataverse/sportsdataverse-data` (`cfbfastR_cfb_pbp` release): `play_by_play_2026.parquet` (updated Monday, Dec. 14, 2026, 7:19:43 PM PT / `2026-12-15T03:19:43Z`) and `play_by_play_2025.parquet` (updated `2026-07-01T08:50:37Z`). All 13 Texas Tech 2026 games through the Week 14 Big 12 Championship vs. Utah are present (12 FBS-versus-FBS games plus Week 1 vs. FCS Abilene Christian).
 
 The play definition matches `docs/sayin-fahey.md` and `docs/iamaleava-dieffenbach.md` exactly: FBS-versus-FBS competitive pass plays, sacks, and quarterback rushes (`pass == 1 | rush == 1 | sack == 1`), with penalty no-plays (`penalty_no_play == 1` or `NO PLAY` / `nullified`), clock kills (`kneel|spike|clock stop|end of game|end of half`), garbage time (`Q2 > 38`, `Q3 > 28`, `Q4+ > 22`), and non-finite EPA rows removed. Calibrating the exact same query on 2026 Weeks 1–12 reproduces every integer play count from the earlier quarterback notes: Julian Sayin `227` (`190/14/23`), Luke Fahey `156` (`134/7/15`), Nico Iamaleava `147` (`112/7/28`), Ty Dieffenbach `201` (`160/8/33`), and Madden Iamaleava `9` (`8/1/0`). No CFBD PPA was used or substituted for EPA. Neither `docs/cfp-first-round-card.md` nor the git repository was modified.

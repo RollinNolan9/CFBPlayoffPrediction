@@ -1233,6 +1233,51 @@ apply_time_decay_rows <- function(df, half_life_years = 3, max_multiplier = 6) {
   df[rep(seq_len(nrow(df)), reps), , drop = FALSE]
 }
 
+# Decay weighting repeats rows, so folds are drawn over games: every copy of a game
+# stays on one side of the split, and each held-out game is scored once.
+grouped_cv_folds <- function(game, k = 5) {
+  games <- unique(game)
+  if (length(games) < k) stop("Need at least ", k, " distinct games for cross-validation.")
+  fold <- sample(rep_len(seq_len(k), length(games)))[match(game, games)]
+  first_copy <- !duplicated(game)
+  names <- paste0("Fold", seq_len(k))
+  list(
+    index = setNames(lapply(seq_len(k), function(i) which(fold != i)), names),
+    indexOut = setNames(lapply(seq_len(k), function(i) which(fold == i & first_copy)), names)
+  )
+}
+
+win_probability <- function(margin, sigma) {
+  if (length(sigma) != 1 || !is.finite(sigma) || sigma <= 0) {
+    stop("sigma must be one positive number.")
+  }
+  pnorm(margin / sigma)
+}
+
+pooled_cv_rmse <- function(fit) sqrt(mean((fit$pred$pred - fit$pred$obs)^2))
+
+# Adds an honest margin_sigma to a bundle saved before folds were grouped by game.
+# The saved forest, and therefore every margin it predicts, is left unchanged.
+recalibrate_margin_sigma <- function(model_bundle, seed = 2026, ...) {
+  training <- as.data.frame(model_bundle$model$trainingData)
+  if (!".outcome" %in% names(training)) stop("The saved model does not contain its training data.")
+  x <- training[model_bundle$feature_cols]
+  game <- do.call(paste, c(unname(as.list(training[c(model_bundle$feature_cols, ".outcome")])), sep = "\r"))
+  set.seed(seed)
+  folds <- grouped_cv_folds(game)
+  fit <- caret::train(
+    x = x, y = training$.outcome, method = "rf",
+    trControl = caret::trainControl(
+      method = "cv", index = folds$index, indexOut = folds$indexOut,
+      savePredictions = "final"
+    ),
+    tuneGrid = model_bundle$model$bestTune,
+    preProcess = "medianImpute", na.action = na.pass, ...
+  )
+  model_bundle$margin_sigma <- pooled_cv_rmse(fit)
+  model_bundle
+}
+
 train_margin_model <- function(
   model_table,
   train_years,
@@ -1253,6 +1298,7 @@ train_margin_model <- function(
   feature_cols <- feature_cols[vapply(train_df[feature_cols], function(x) is.numeric(x) && any(!is.na(x)), logical(1))]
   if (length(feature_cols) == 0) stop("No numeric feature columns available.")
 
+  train_df$.game <- seq_len(nrow(train_df))
   train_df <- apply_time_decay_rows(train_df, half_life_years, max_multiplier)
   x <- train_df %>% select(all_of(feature_cols))
   y <- train_df$score_diff
@@ -1261,11 +1307,15 @@ train_margin_model <- function(
   tune_grid <- expand.grid(mtry = mtry_values)
 
   set.seed(seed)
+  folds <- grouped_cv_folds(train_df$.game)
   fit <- caret::train(
     x = x,
     y = y,
     method = "rf",
-    trControl = caret::trainControl(method = "cv", number = 5),
+    trControl = caret::trainControl(
+      method = "cv", index = folds$index, indexOut = folds$indexOut,
+      savePredictions = "final"
+    ),
     tuneGrid = tune_grid,
     preProcess = "medianImpute",
     na.action = na.pass
@@ -1273,6 +1323,7 @@ train_margin_model <- function(
 
   list(
     model = fit,
+    margin_sigma = pooled_cv_rmse(fit),
     feature_cols = feature_cols,
     train_years = train_years,
     half_life_years = half_life_years,
@@ -1285,6 +1336,13 @@ predict_model_table <- function(model_bundle, newdata) {
   for (col in setdiff(feature_cols, names(newdata))) newdata[[col]] <- NA_real_
   newdata$pred_margin <- as.numeric(predict(model_bundle$model, newdata[, feature_cols, drop = FALSE]))
   newdata$pred_winner <- if_else(newdata$pred_margin >= 0, newdata$home, newdata$away)
+  if (is.null(model_bundle$margin_sigma)) {
+    warning("Bundle has no margin_sigma; run recalibrate_margin_sigma() for win probabilities.",
+            call. = FALSE)
+    newdata$home_win_prob <- NA_real_
+  } else {
+    newdata$home_win_prob <- win_probability(newdata$pred_margin, model_bundle$margin_sigma)
+  }
   add_prediction_diagnostics(newdata)
 }
 
@@ -1617,7 +1675,7 @@ predict_week <- function(schedule, model_bundle, model_table, top_n_drivers = 5)
   preds %>%
     select(
       year, week, game_phase, home, away, neutral_site,
-      pred_margin, pred_winner, open_spread_home, close_spread_home,
+      pred_margin, pred_winner, home_win_prob, open_spread_home, close_spread_home,
       spread_edge_home, ats_pick, confidence_tier, top_feature_drivers,
       any_of(c("home_field", PHASE_FEATURES))
     )
