@@ -342,6 +342,26 @@ Official injury reports and DraftKings/FanDuel snapshots do not share a stable p
 API. They enter through the strict timestamped CSV contracts so a scraper or manual
 fallback can be changed without changing the model.
 
+## Grading health checks
+
+`cfb_v2/grade_snapshot.R` adds three season-to-date checks to every weekly grade:
+
+- The model should not beat the betting line by more than 10%. If it does, suspect a leak.
+- Real misses should not exceed the error behind the win probabilities by more than 25%.
+- Favorites should win about as often as their published probabilities say.
+
+Checks need 50 graded games before giving a verdict. For cards graded elsewhere, such as
+the random forest, pass one graded CSV per week:
+
+```powershell
+Rscript run_grading_checks.R week12_graded.csv week13_graded.csv
+```
+
+Each file needs a projected margin (`expected_margin` or `pred_margin`), a home spread
+(`market_home_spread` or `close_spread_home`), a home win probability
+(`home_win_probability` or `home_win_prob`), and a result (`actual_margin`, `score_diff`,
+or home and away scores). Include `game_id` so repeated games are caught.
+
 ## Verification
 
 ```powershell

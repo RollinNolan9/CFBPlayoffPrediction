@@ -7,6 +7,7 @@ project_dir <- if (length(script_arg)) {
 } else normalizePath(getwd(), winslash = "/", mustWork = TRUE)
 
 source(file.path(project_dir, "cfb_v2", "dashboard.R"))
+source(file.path(project_dir, "cfb_v2", "grading_checks.R"))
 
 prediction_path <- NULL
 for (arg in args) {
@@ -131,6 +132,8 @@ stamp <- format(Sys.Date(), "%Y%m%d")
 csv_path <- file.path(output_dir, paste0("grading_", stamp, ".csv"))
 report_path <- file.path(output_dir, paste0("grading_", stamp, ".md"))
 utils::write.csv(graded, csv_path, row.names = FALSE, na = "")
+season_games <- read_graded_season(season_output_directory(prediction_path, seasons))
+health <- format_grading_checks(run_grading_checks(season_games))
 
 fmt_pct <- function(value) ifelse(is.finite(value), sprintf("%.1f%%", 100 * value), "NA")
 comparison_rows <- apply(comparison, 1, function(row) {
@@ -174,6 +177,10 @@ report <- c(
   paste0("- Saved market-line MAE: **",
          sprintf("%.2f", mean(abs(done$home_cover_margin), na.rm = TRUE)), " points**"),
   "",
+  health,
+  "",
+  "_Health checks cover every graded game this season, not just this card._",
+  "",
   "## Model Comparison",
   "",
   "| Model | Margin MAE | SU accuracy | ATS graded | ATS accuracy |",
@@ -200,5 +207,6 @@ print(comparison, row.names = FALSE)
 if (nrow(remaining)) {
   cat("Remaining:", paste(paste(remaining$away, "at", remaining$home), collapse = ", "), "\n")
 }
+cat(health, sep = "\n")
 cat("Grade CSV:", csv_path, "\n")
 cat("Grade report:", report_path, "\n")
