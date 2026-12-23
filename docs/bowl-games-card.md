@@ -5,6 +5,12 @@ cursor:
 
 # Non-CFP FBS Bowl Games Card (Dec. 16–23, 2026)
 
+> **Correction, Dec. 22, 2026:** the win probabilities below are too high. They use a
+> cross-validation error (σ ≈ 7) that was computed with copies of the same game in both
+> training and test folds. A comparable forest misses by about 16.8 points on unseen
+> seasons, which makes a 5-point favorite about 62%, not 76%. Projected margins, lines and
+> graded results are unaffected. See `recalibrate_margin_sigma()` in `cfb_model_rebuild.R`.
+
 *Scored Wednesday, Dec. 16, 2026 using Nolan's two already-fitted random forests (no retraining) merged with official `cfbfastR` competitive-play EPA opt-out audits and live DraftKings spreads captured at **8:29:39 AM PT** (`2026-12-16T16:29:39Z`). Covers the full 7-day upcoming non-CFP FBS slate (**12 games, Dec. 16–23, 2026**), followed by a retrospective check of Tuesday, Dec. 15's two completed bowls at the bottom. The 4 CFP First Round games (Dec. 18–19) are tracked separately on `docs/cfp-first-round-card.md`.*
 
 ## Run Metadata & Dec. 16 Breaking Updates
